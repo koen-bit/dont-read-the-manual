@@ -378,10 +378,19 @@ hr {
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 16px 0;
-  font-size: 0.85rem;
-  color: var(--text-dim);
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 12px 24px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #1a1a5e, #4a6cf7);
+  border-radius: 10px;
+  text-decoration: none;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.back-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(74,108,247,0.3);
   text-decoration: none;
 }
-.back-link:hover { color: var(--accent); text-decoration: none; }
