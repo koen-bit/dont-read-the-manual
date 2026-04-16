@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control After Effects with AI — Don't Read The Manual</title>
+<link rel="stylesheet" href="../styles/shared.css">
+</head>
+<body>
+
+<div class="page">
+  <a href="../" class="back-link">&larr; All guides</a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     TITLE PAGE
+     ═══════════════════════════════════════════════════════ -->
+<div class="title-page">
+  <div class="title-badge">Step-by-Step Setup Guide</div>
+  <h1>Control After Effects<br>with AI</h1>
+  <p class="subtitle">From a text prompt to a fully editable After Effects composition — using Claude Code and an MCP bridge.</p>
+
+  <div class="title-flow">
+    <div class="flow-node prompt">Text Prompt</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-node claude">Claude</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-node bridge">MCP Bridge</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-node ae">After Effects</div>
+    <div class="flow-arrow">&rarr;</div>
+    <div class="flow-node output">Editable Comp</div>
+  </div>
+
+  <p class="title-meta">Built with Claude Code &middot; MCP Protocol &middot; ExtendScript</p>
+</div>
+
+<div class="page">
+
+<!-- ═══════════════════════════════════════════════════════
+     WHAT THIS DOES
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Overview</div>
+  <h2>What This Does</h2>
+  <p>This project lets you control Adobe After Effects from a text prompt. You describe what you want in plain English, Claude translates that into a sequence of After Effects commands, and an MCP bridge executes them inside AE — creating compositions, layers, animations, effects, and cameras, all fully editable on your timeline.</p>
+  <p>Everything Claude creates is native After Effects — real layers, real keyframes, real expressions. You can tweak anything by hand after Claude builds it.</p>
+
+  <div class="callout info">
+    <div class="callout-icon">i</div>
+    <div><strong>How it works:</strong> Claude sends JSON commands to a file. A ScriptUI panel inside After Effects polls that file every 2 seconds, executes the command, and writes the result back. Claude reads the result and continues. No server, no sockets — just files.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     PREREQUISITES
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Before You Start</div>
+  <h2>Prerequisites</h2>
+  <ul>
+    <li><strong>Adobe After Effects 2025 or later</strong> — the ScriptUI panel requires modern ExtendScript support</li>
+    <li><strong>Node.js 18+</strong> — the MCP server is a Node.js process (<a href="https://nodejs.org" style="color:var(--ae-blue)">nodejs.org</a>)</li>
+    <li><strong>Claude Code CLI</strong> — Anthropic's command-line tool for Claude (<code>claude</code> command)</li>
+    <li><strong>Git</strong> — to clone the repository</li>
+  </ul>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 1: INSTALL MCP SERVER
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="step-header">
+    <div class="step-num">1</div>
+    <h2>Install the MCP Server</h2>
+  </div>
+
+  <p>Clone the repository and install dependencies. The build step compiles TypeScript and copies the bridge script to the build folder.</p>
+
+  <div class="code-label">Terminal</div>
+  <pre><span class="cmt"># Clone the repo</span>
+<span class="fn">git</span> clone https://github.com/anthropics/after-effects-mcp.git
+<span class="fn">cd</span> after-effects-mcp
+
+<span class="cmt"># Install dependencies (also runs the build automatically)</span>
+<span class="fn">npm</span> install
+
+<span class="cmt"># If you need to rebuild later:</span>
+<span class="fn">npm</span> run build</pre>
+
+  <p>After the build, you'll have:</p>
+  <ul>
+    <li><code>build/index.js</code> — the MCP server entry point</li>
+    <li><code>build/scripts/mcp-bridge-auto.jsx</code> — the AE bridge panel</li>
+  </ul>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 2: INSTALL THE BRIDGE IN AE
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="step-header">
+    <div class="step-num">2</div>
+    <h2>Install the Bridge in After Effects</h2>
+  </div>
+
+  <h3>Option A: Automatic</h3>
+  <pre><span class="fn">npm</span> run install-bridge</pre>
+  <p>This detects your AE installation and copies the panel script automatically.</p>
+
+  <h3>Option B: Manual</h3>
+  <p>Copy <code>build/scripts/mcp-bridge-auto.jsx</code> to your ScriptUI Panels folder:</p>
+
+  <div class="code-label">macOS</div>
+  <pre>/Applications/Adobe After Effects <span class="num">2025</span>/Scripts/ScriptUI Panels/</pre>
+
+  <div class="code-label">Windows</div>
+  <pre>C:\Program Files\Adobe\Adobe After Effects <span class="num">2025</span>\Support Files\Scripts\ScriptUI Panels\</pre>
+
+  <h3>Enable Scripting in After Effects</h3>
+  <ol>
+    <li>Open After Effects</li>
+    <li>Go to <strong>Edit &gt; Preferences &gt; Scripting &amp; Expressions</strong> (Windows) or <strong>After Effects &gt; Settings &gt; Scripting &amp; Expressions</strong> (macOS)</li>
+    <li>Check <strong>"Allow Scripts to Write Files and Access Network"</strong></li>
+    <li>Restart After Effects</li>
+  </ol>
+
+  <h3>Open the Bridge Panel</h3>
+  <p>In After Effects, go to <strong>Window &gt; mcp-bridge-auto.jsx</strong>. You'll see a panel with an "Auto-run commands" checkbox and a log area. Make sure the checkbox is enabled.</p>
+
+  <div class="callout tip">
+    <div class="callout-icon">&check;</div>
+    <div><strong>Tip:</strong> Dock the panel somewhere in your workspace so it stays visible. The log will show every command Claude sends — useful for debugging.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 3: CONFIGURE CLAUDE CODE
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="step-header">
+    <div class="step-num">3</div>
+    <h2>Configure Claude Code</h2>
+  </div>
+
+  <p>Tell Claude Code where to find the MCP server. Add this to your <code>~/.mcp.json</code> file (create it if it doesn't exist):</p>
+
+  <div class="code-label">~/.mcp.json</div>
+  <pre>{
+  <span class="str">"mcpServers"</span>: {
+    <span class="str">"AfterEffectsMCP"</span>: {
+      <span class="str">"command"</span>: <span class="str">"node"</span>,
+      <span class="str">"args"</span>: [<span class="str">"/full/path/to/after-effects-mcp/build/index.js"</span>]
+    }
+  }
+}</pre>
+
+  <div class="callout warn">
+    <div class="callout-icon">!</div>
+    <div><strong>Important:</strong> Replace the path with the absolute path to your cloned repository's <code>build/index.js</code>. Use forward slashes on all platforms.</div>
+  </div>
+
+  <p>Restart Claude Code (or start a new session) for the MCP server to be picked up.</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 4: TEST IT
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="step-header">
+    <div class="step-num">4</div>
+    <h2>Test the Connection</h2>
+  </div>
+
+  <p>With After Effects open and the bridge panel active, start Claude Code and try a simple command:</p>
+
+  <div class="code-label">Claude Code prompt</div>
+  <pre>List all compositions in my After Effects project.</pre>
+
+  <p>Claude will use the <code>run-script</code> tool to send a <code>listCompositions</code> command. You should see:</p>
+  <ol>
+    <li>Activity in the MCP bridge panel log inside AE</li>
+    <li>Claude reporting back with a list of your compositions (or an empty list if the project is new)</li>
+  </ol>
+
+  <p>If that works, try creating something:</p>
+
+  <div class="code-label">Claude Code prompt</div>
+  <pre>Create a 1920x1080 composition called "Test" at 30fps, 10 seconds long.</pre>
+
+  <p>A new composition should appear in your AE project panel.</p>
+
+  <div class="callout tip">
+    <div class="callout-icon">&check;</div>
+    <div><strong>Troubleshooting:</strong> If nothing happens, check that the bridge panel says "Auto-run commands" is checked, and that the <code>~/Documents/ae-mcp-bridge/</code> folder exists. Claude and AE communicate through files in this folder.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     STEP 5: BUILD YOUR FIRST COMPOSITION
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="step-header">
+    <div class="step-num">5</div>
+    <h2>Build Your First Composition</h2>
+  </div>
+
+  <p>Here's an example of what you can ask Claude to build:</p>
+
+  <div class="code-label">Claude Code prompt</div>
+  <pre>Build a 10-second motion graphics intro for a tech brand called "Nova":
+- 1920x1080, 30fps, black background
+- Animate the word "NOVA" from the center, starting small and scaling up
+- Add a subtle camera push-in
+- Apply a glow effect to the text
+- Add a dark blue solid behind everything</pre>
+
+  <p>Claude will execute a sequence of commands — creating the comp, adding layers, setting keyframes, applying effects — and each one will appear in real-time in your AE timeline. The result is a fully editable composition you can refine by hand.</p>
+
+  <h3>What Claude generates (behind the scenes)</h3>
+  <p>For the prompt above, Claude typically sends 8-12 sequential commands:</p>
+
+  <ol>
+    <li><code>createComposition</code> — 1920x1080, 30fps, 10s</li>
+    <li><code>createSolidLayer</code> — dark blue background</li>
+    <li><code>createTextLayer</code> — "NOVA" centered, white, large font</li>
+    <li><code>setLayerKeyframe</code> — Scale from 30% to 100% over 2s</li>
+    <li><code>setLayerKeyframe</code> — Opacity fade in</li>
+    <li><code>applyEffect</code> — Glow on text layer</li>
+    <li><code>createCamera</code> — one-node camera</li>
+    <li><code>setLayerKeyframe</code> — Camera Z position push-in</li>
+  </ol>
+
+  <p>Every one of these is a real AE operation — native keyframes, native effects, native layers.</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     ARCHITECTURE DIAGRAM
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">How It Works</div>
+  <h2>Architecture</h2>
+
+  <div class="arch-diagram">
+    <div class="arch-row">
+      <div class="arch-box user">You (Claude Code CLI)</div>
+    </div>
+    <div class="arch-arrow">&darr; <span class="arch-arrow-label">MCP tool call</span></div>
+    <div class="arch-row">
+      <div class="arch-box mcp">Node.js MCP Server<br><span style="font-size:0.7rem;opacity:0.7">build/index.js</span></div>
+    </div>
+    <div class="arch-arrow">&darr; <span class="arch-arrow-label">writes JSON</span></div>
+    <div class="arch-row">
+      <div class="arch-box file">ae_command.json</div>
+    </div>
+    <div class="arch-arrow">&darr; <span class="arch-arrow-label">polls every 2s</span></div>
+    <div class="arch-row">
+      <div class="arch-box ae">After Effects<br><span style="font-size:0.7rem;opacity:0.8">mcp-bridge-auto.jsx</span></div>
+    </div>
+    <div class="arch-arrow">&darr; <span class="arch-arrow-label">writes result</span></div>
+    <div class="arch-row">
+      <div class="arch-box file">ae_mcp_result.json</div>
+    </div>
+    <div class="arch-arrow">&uarr; <span class="arch-arrow-label">polls every 250ms (5s timeout)</span></div>
+    <div class="arch-row">
+      <div class="arch-box mcp">Node.js MCP Server</div>
+    </div>
+    <div class="arch-arrow">&uarr; <span class="arch-arrow-label">returns result</span></div>
+    <div class="arch-row">
+      <div class="arch-box user">Claude sees the result &amp; continues</div>
+    </div>
+  </div>
+
+  <h3>Communication Sequence</h3>
+  <div class="seq-diagram">
+    <div class="seq-step">
+      <div class="seq-num">1</div>
+      <div class="seq-content">
+        <div class="seq-actor claude">Claude</div>
+        <div class="seq-desc">Calls an MCP tool (e.g. <code>create-composition</code>)</div>
+      </div>
+    </div>
+    <div class="seq-step">
+      <div class="seq-num">2</div>
+      <div class="seq-content">
+        <div class="seq-actor server">MCP Server</div>
+        <div class="seq-desc">Writes a JSON command to <code>~/Documents/ae-mcp-bridge/ae_command.json</code> with <code>status: "pending"</code></div>
+      </div>
+    </div>
+    <div class="seq-step">
+      <div class="seq-num">3</div>
+      <div class="seq-content">
+        <div class="seq-actor ae">After Effects</div>
+        <div class="seq-desc">The bridge panel detects the pending command, executes it via ExtendScript, updates status to <code>"completed"</code></div>
+      </div>
+    </div>
+    <div class="seq-step">
+      <div class="seq-num">4</div>
+      <div class="seq-content">
+        <div class="seq-actor ae">After Effects</div>
+        <div class="seq-desc">Writes the result to <code>ae_mcp_result.json</code> (layer IDs, property values, errors, etc.)</div>
+      </div>
+    </div>
+    <div class="seq-step">
+      <div class="seq-num">5</div>
+      <div class="seq-content">
+        <div class="seq-actor server">MCP Server</div>
+        <div class="seq-desc">Polls the result file, reads it, and returns data to Claude</div>
+      </div>
+    </div>
+    <div class="seq-step">
+      <div class="seq-num">6</div>
+      <div class="seq-content">
+        <div class="seq-actor claude">Claude</div>
+        <div class="seq-desc">Processes the result and decides what to do next — send another command or report to the user</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     COMMANDS REFERENCE
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Reference</div>
+  <h2>Available Commands</h2>
+  <p>These are all the commands the bridge can execute. You don't call them directly — Claude uses them automatically based on your prompt.</p>
+
+  <table>
+    <thead>
+      <tr><th>Command</th><th>What it does</th></tr>
+    </thead>
+    <tbody>
+      <tr class="cat-row"><td colspan="2">Composition</td></tr>
+      <tr><td><code>createComposition</code></td><td>Create a new comp with name, dimensions, frame rate, duration, and background color</td></tr>
+      <tr><td><code>listCompositions</code></td><td>List all compositions in the project</td></tr>
+      <tr><td><code>getProjectInfo</code></td><td>Get overall project information</td></tr>
+
+      <tr class="cat-row"><td colspan="2">Layers</td></tr>
+      <tr><td><code>createTextLayer</code></td><td>Add a text layer with font, size, color, and position</td></tr>
+      <tr><td><code>createShapeLayer</code></td><td>Add a shape layer (rectangle, ellipse, polygon, star)</td></tr>
+      <tr><td><code>createSolidLayer</code></td><td>Add a solid or adjustment layer</td></tr>
+      <tr><td><code>createCamera</code></td><td>Add a camera with zoom, position, and point of interest</td></tr>
+      <tr><td><code>createNullObject</code></td><td>Add a null object for animation control</td></tr>
+      <tr><td><code>duplicateLayer</code></td><td>Duplicate an existing layer</td></tr>
+      <tr><td><code>deleteLayer</code></td><td>Remove a layer from the comp</td></tr>
+      <tr><td><code>getLayerInfo</code></td><td>Read details about a specific layer</td></tr>
+
+      <tr class="cat-row"><td colspan="2">Properties &amp; Animation</td></tr>
+      <tr><td><code>setLayerProperties</code></td><td>Set position, scale, rotation, opacity, blend mode, etc.</td></tr>
+      <tr><td><code>batchSetLayerProperties</code></td><td>Set properties on multiple layers at once</td></tr>
+      <tr><td><code>setLayerKeyframe</code></td><td>Add a keyframe to any animatable property</td></tr>
+      <tr><td><code>setLayerExpression</code></td><td>Apply or remove an expression</td></tr>
+      <tr><td><code>getPropertyValue</code></td><td>Read the current value of a property</td></tr>
+      <tr><td><code>setLayerMask</code></td><td>Create or modify masks with feather, opacity, expansion</td></tr>
+
+      <tr class="cat-row"><td colspan="2">Effects</td></tr>
+      <tr><td><code>applyEffect</code></td><td>Apply any effect by display name or internal match name</td></tr>
+      <tr><td><code>applyEffectTemplate</code></td><td>Apply a preset: gaussian-blur, glow, drop-shadow, cinematic-look, text-pop, and more</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     BUILDER SCRIPT TEMPLATE
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Advanced</div>
+  <h2>Builder Script Template</h2>
+  <p>For complex compositions, you can ask Claude to write a builder script — a Node.js file that sends commands programmatically. This is useful for repeatable builds or when you want to version-control your comp setup.</p>
+
+  <div class="code-label">builder-template.mjs</div>
+  <pre><span class="kw">import</span> { writeFileSync, readFileSync, existsSync } <span class="kw">from</span> <span class="str">'fs'</span>;
+<span class="kw">import</span> { join } <span class="kw">from</span> <span class="str">'path'</span>;
+<span class="kw">import</span> { homedir } <span class="kw">from</span> <span class="str">'os'</span>;
+
+<span class="kw">const</span> BRIDGE_DIR = <span class="fn">join</span>(<span class="fn">homedir</span>(), <span class="str">'Documents'</span>, <span class="str">'ae-mcp-bridge'</span>);
+<span class="kw">const</span> CMD_FILE  = <span class="fn">join</span>(BRIDGE_DIR, <span class="str">'ae_command.json'</span>);
+<span class="kw">const</span> RES_FILE  = <span class="fn">join</span>(BRIDGE_DIR, <span class="str">'ae_mcp_result.json'</span>);
+
+<span class="kw">async function</span> <span class="fn">sendCommand</span>(command, args = {}) {
+  <span class="kw">const</span> payload = {
+    command,
+    args,
+    timestamp: <span class="kw">new</span> <span class="fn">Date</span>().<span class="fn">toISOString</span>(),
+    status: <span class="str">'pending'</span>
+  };
+  <span class="fn">writeFileSync</span>(CMD_FILE, JSON.<span class="fn">stringify</span>(payload, <span class="kw">null</span>, <span class="num">2</span>));
+
+  <span class="cmt">// Wait for AE to process (poll every 500ms, 10s timeout)</span>
+  <span class="kw">for</span> (<span class="kw">let</span> i = <span class="num">0</span>; i < <span class="num">20</span>; i++) {
+    <span class="kw">await new</span> <span class="fn">Promise</span>(r => <span class="fn">setTimeout</span>(r, <span class="num">500</span>));
+    <span class="kw">const</span> cmd = JSON.<span class="fn">parse</span>(<span class="fn">readFileSync</span>(CMD_FILE, <span class="str">'utf-8'</span>));
+    <span class="kw">if</span> (cmd.status === <span class="str">'completed'</span> || cmd.status === <span class="str">'error'</span>) {
+      <span class="kw">const</span> result = JSON.<span class="fn">parse</span>(<span class="fn">readFileSync</span>(RES_FILE, <span class="str">'utf-8'</span>));
+      console.<span class="fn">log</span>(<span class="str">`✓ ${command}`</span>, result);
+      <span class="kw">return</span> result;
+    }
+  }
+  <span class="kw">throw new</span> <span class="fn">Error</span>(<span class="str">`Timeout waiting for: ${command}`</span>);
+}
+
+<span class="cmt">// ── Build your comp ──────────────────────────────</span>
+<span class="kw">await</span> <span class="fn">sendCommand</span>(<span class="str">'createComposition'</span>, {
+  name: <span class="str">'My Comp'</span>,
+  width: <span class="num">1920</span>, height: <span class="num">1080</span>,
+  frameRate: <span class="num">30</span>, duration: <span class="num">10</span>
+});
+
+<span class="kw">await</span> <span class="fn">sendCommand</span>(<span class="str">'createTextLayer'</span>, {
+  compIndex: <span class="num">1</span>,
+  text: <span class="str">'Hello World'</span>,
+  fontSize: <span class="num">120</span>,
+  fontColor: [<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>],
+  position: [<span class="num">960</span>, <span class="num">540</span>]
+});
+
+<span class="kw">await</span> <span class="fn">sendCommand</span>(<span class="str">'setLayerKeyframe'</span>, {
+  compIndex: <span class="num">1</span>, layerIndex: <span class="num">1</span>,
+  propertyName: <span class="str">'Opacity'</span>,
+  timeInSeconds: <span class="num">0</span>, value: <span class="num">0</span>
+});
+
+<span class="kw">await</span> <span class="fn">sendCommand</span>(<span class="str">'setLayerKeyframe'</span>, {
+  compIndex: <span class="num">1</span>, layerIndex: <span class="num">1</span>,
+  propertyName: <span class="str">'Opacity'</span>,
+  timeInSeconds: <span class="num">1</span>, value: <span class="num">100</span>
+});
+
+console.<span class="fn">log</span>(<span class="str">'Done!'</span>);</pre>
+
+  <div class="code-label">Run it</div>
+  <pre><span class="fn">node</span> builder-template.mjs</pre>
+
+  <div class="callout info">
+    <div class="callout-icon">i</div>
+    <div><strong>Pro tip:</strong> Ask Claude to write these builder scripts for you. Just say "Write me a builder script that creates [description]" and Claude will generate a standalone .mjs file you can run with <code>node</code>.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     TIPS & TROUBLESHOOTING
+     ═══════════════════════════════════════════════════════ -->
+<div class="section">
+  <div class="section-label">Help</div>
+  <h2>Tips &amp; Troubleshooting</h2>
+
+  <h3>Common Issues</h3>
+  <table>
+    <thead>
+      <tr><th>Problem</th><th>Fix</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Claude says "MCP server not found"</td>
+        <td>Check your <code>~/.mcp.json</code> path is correct and absolute. Restart Claude Code.</td>
+      </tr>
+      <tr>
+        <td>Commands aren't executing in AE</td>
+        <td>Open the bridge panel (<strong>Window &gt; mcp-bridge-auto.jsx</strong>) and make sure "Auto-run commands" is checked.</td>
+      </tr>
+      <tr>
+        <td>Bridge panel doesn't appear</td>
+        <td>Make sure you copied <code>mcp-bridge-auto.jsx</code> to the correct ScriptUI Panels folder and restarted AE.</td>
+      </tr>
+      <tr>
+        <td>"Allow Scripts to Write Files" error</td>
+        <td>Enable it in <strong>Preferences &gt; Scripting &amp; Expressions</strong> and restart AE.</td>
+      </tr>
+      <tr>
+        <td>Timeout / slow responses</td>
+        <td>The bridge polls every 2 seconds. If AE is doing heavy rendering, commands may queue up. Wait for the current render to finish.</td>
+      </tr>
+      <tr>
+        <td>Wrong composition targeted</td>
+        <td>Commands use <code>compIndex</code> (1-based). Ask Claude to list compositions first to confirm the index.</td>
+      </tr>
+      <tr>
+        <td>Expressions not applying</td>
+        <td>Make sure the expression string uses valid ExtendScript syntax. AE expressions use a JavaScript 1.0 engine, not modern JS.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Tips for Better Results</h3>
+  <ul>
+    <li><strong>Be specific with your prompts</strong> — include dimensions, duration, frame rate, colors, and timing</li>
+    <li><strong>Work iteratively</strong> — ask Claude to build the basic structure first, then refine</li>
+    <li><strong>Use "list compositions" and "get layer info"</strong> to help Claude understand the current state of your project</li>
+    <li><strong>Name your layers</strong> in prompts — Claude will set descriptive layer names, making your comp organized</li>
+    <li><strong>Describe animations with timing</strong> — "fade in over 1 second starting at 0:02" is better than just "fade in"</li>
+    <li><strong>Ask for expressions</strong> when you want procedural animation (wiggle, looping, time-based)</li>
+  </ul>
+
+  <h3>File Locations Quick Reference</h3>
+  <table>
+    <thead>
+      <tr><th>What</th><th>Where</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>MCP server</td><td><code>after-effects-mcp/build/index.js</code></td></tr>
+      <tr><td>Bridge panel</td><td><code>after-effects-mcp/build/scripts/mcp-bridge-auto.jsx</code></td></tr>
+      <tr><td>Installed panel (macOS)</td><td><code>/Applications/Adobe After Effects [VERSION]/Scripts/ScriptUI Panels/</code></td></tr>
+      <tr><td>Command file</td><td><code>~/Documents/ae-mcp-bridge/ae_command.json</code></td></tr>
+      <tr><td>Result file</td><td><code>~/Documents/ae-mcp-bridge/ae_mcp_result.json</code></td></tr>
+      <tr><td>MCP config</td><td><code>~/.mcp.json</code></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     FOOTER
+     ═══════════════════════════════════════════════════════ -->
+<hr>
+<p style="text-align:center; color:var(--text-dim); font-size:0.8rem; padding-bottom:48px;">
+  Built with Claude Code &middot; MCP Protocol &middot; After Effects ExtendScript
+</p>
+
+</div><!-- .page -->
+</body>
+</html>
